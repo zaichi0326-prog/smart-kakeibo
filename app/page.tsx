@@ -121,26 +121,57 @@ export default function HouseholdAppPage() {
 
   const fetchTransactions = useCallback(async () => {
     setIsLoading(true);
-    await applyRecurringExpensesForMonth(selectedMonth);
+    try {
+      await applyRecurringExpensesForMonth(selectedMonth);
+    } catch (e) {
+      console.error('固定費反映エラー:', e);
+    }
 
     const supabase = createClient();
     const startDate = `${selectedMonth}-01`;
     const [year, month] = selectedMonth.split('-').map(Number);
-    const nextMonthDate = new Date(year, month, 1).toISOString().slice(0, 10);
+    // タイムゾーンずれを防ぐため、文字列計算で確実に「翌月1日」を作る
+    const nextYear = month === 12 ? year + 1 : year;
+    const nextMonth = month === 12 ? 1 : month + 1;
+    const nextMonthDate = `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`;
 
     const { data, error } = await supabase
       .from('transactions')
       .select('id, date, store_name, item_name, category, final_amount, source')
       .gte('date', startDate)
       .lt('date', nextMonthDate)
-      .order('date', { ascending: false })
-      .order('created_at', { ascending: false });
+      .order('date', { ascending: false });
 
-    if (!error && data) {
+    if (error) {
+      console.error('明細取得エラー:', error.message);
+    } else if (data) {
       setTransactions(data as EditableTransaction[]);
     }
     setIsLoading(false);
   }, [selectedMonth]);
+
+  // const fetchTransactions = useCallback(async () => {
+  //   setIsLoading(true);
+  //   await applyRecurringExpensesForMonth(selectedMonth);
+
+  //   const supabase = createClient();
+  //   const startDate = `${selectedMonth}-01`;
+  //   const [year, month] = selectedMonth.split('-').map(Number);
+  //   const nextMonthDate = new Date(year, month, 1).toISOString().slice(0, 10);
+
+  //   const { data, error } = await supabase
+  //     .from('transactions')
+  //     .select('id, date, store_name, item_name, category, final_amount, source')
+  //     .gte('date', startDate)
+  //     .lt('date', nextMonthDate)
+  //     .order('date', { ascending: false })
+  //     .order('created_at', { ascending: false });
+
+  //   if (!error && data) {
+  //     setTransactions(data as EditableTransaction[]);
+  //   }
+  //   setIsLoading(false);
+  // }, [selectedMonth]);
 
   useEffect(() => {
     if (isLoggedIn && activeTab === 'home') {
