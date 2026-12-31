@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI, Type, Schema } from '@google/genai';
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-
 const receiptSchema: Schema = {
   type: Type.OBJECT,
   properties: {
@@ -36,11 +34,25 @@ const receiptSchema: Schema = {
 
 export async function POST(req: NextRequest) {
   try {
+    // 1. APIキーの存在チェック
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: 'サーバーに GEMINI_API_KEY が設定されていません' },
+        { status: 500 }
+      );
+    }
+
+    const ai = new GoogleGenAI({ apiKey });
+
     const formData = await req.formData();
     const file = formData.get('image') as File | null;
     if (!file) {
       return NextResponse.json({ error: '画像が見つかりません' }, { status: 400 });
     }
+
+    // 2. スマホカメラ対策：MIMEタイプが取れない場合はjpeg扱いにする
+    const mimeType = file.type && file.type.startsWith('image/') ? file.type : 'image/jpeg';
 
     const bytes = await file.arrayBuffer();
     const base64Image = Buffer.from(bytes).toString('base64');
@@ -50,7 +62,7 @@ export async function POST(req: NextRequest) {
       contents: [
         {
           inlineData: {
-            mimeType: file.type || 'image/jpeg',
+            mimeType,
             data: base64Image,
           },
         },
@@ -63,10 +75,20 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    const parsed = JSON.parse(response.text || '{}');
+    const text = response.text;
+    if (!text) {
+      return NextResponse.json({ error: 'Geminiから空のレスポンスが返りました' }, { status: 500 });
+    }
+
+    const parsed = JSON.parse(text);
     return NextResponse.json(parsed);
-  } catch (error) {
+  } catch (error: unknown) {
     console.error('Receipt parse error:', error);
-    return NextResponse.json({ error: 'レシートの解析に失敗しました' }, { status: 500 });
+    // 3. 実際のエラー内容をレスポンスに含めて原因を特定できるようにする
+    const message = error instanceof Error ? error.message : String(error);
+    return NextResponse.json(
+      { error: 'レシートの解析に失敗しました', detail: message },
+      { status: 500 }
+    );
   }
 }
