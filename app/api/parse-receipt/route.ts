@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
     const base64Image = Buffer.from(bytes).toString('base64');
 
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.5-flash-lite', // ← 'gemini-2.5-flash' から変更
       contents: [
         {
           inlineData: {
