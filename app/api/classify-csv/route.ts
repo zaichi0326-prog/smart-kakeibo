@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
     ).slice(0, 100);
 
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.5-flash-lite', // ← 'gemini-2.5-flash' から変更
       contents: [
         '以下の日本のクレジットカード・銀行明細の「利用店名・摘要」リストを、それぞれ最も適切な家計簿カテゴリに分類してください。判定が難しいものは「その他」にしてください。',
         JSON.stringify(uniqueNames),
